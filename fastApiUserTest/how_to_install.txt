@@ -1,0 +1,10 @@
+#In pycharm Terminal, type:
+pip install -r requirements.txt 
+# or type follows step by step
+pip install "fastapi[all]"
+pip install python-multipart
+pip install "python-jose[cryptography]"
+pip install "passlib[bcrypt]"
+pip install sqlalchemy
+pip install 'fastapi-users[sqlalchemy]'
+pip install aiosqlite
