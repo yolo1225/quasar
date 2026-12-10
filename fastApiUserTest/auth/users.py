@@ -1,8 +1,9 @@
+import os
 import uuid
 from typing import Optional
 
 from fastapi import Depends, Request
-from fastapi_users import BaseUserManager, FastAPIUsers, UUIDIDMixin
+from fastapi_users import BaseUserManager, FastAPIUsers, UUIDIDMixin, InvalidPasswordException, schemas
 from fastapi_users.authentication import (
     AuthenticationBackend,
     BearerTransport,
@@ -12,10 +13,34 @@ from fastapi_users.db import SQLAlchemyUserDatabase
 
 from auth.db import User, get_user_db
 
-SECRET = "SECRET"
+SECRET = os.getenv("JWT_SECRET", "local-development-secret-change-before-deployment-32chars")
 
 
 class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
+    async def validate_password(self, password, user):
+        if len(password) < 6:
+            raise InvalidPasswordException(reason="密码至少 6 位")
+
+    async def create(self, user_create, safe=False, request=None):
+        from fastapi import HTTPException
+        from sql_app.database import SessionLocal
+        from sql_app import crud, schemas as business_schemas
+        name = user_create.name
+        with SessionLocal() as db:
+            if name and crud.get_user_by_name(db, name):
+                raise HTTPException(status_code=400, detail="昵称已被使用")
+        # 认证库不新增昵称字段，昵称只保存到业务库。
+        auth_data = schemas.BaseUserCreate(**user_create.model_dump(exclude={"name"}))
+        user = await super().create(auth_data, safe=safe, request=request)
+        try:
+            with SessionLocal() as db:
+                crud.create_user(db, str(user.id), user.email,
+                                 business_schemas.UserCreate(name=name or f"用户{user.id.hex}", avatar=""))
+        except Exception:
+            await self.user_db.delete(user)
+            raise
+        return user
+
     reset_password_token_secret = SECRET
     verification_token_secret = SECRET
 

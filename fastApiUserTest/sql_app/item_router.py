@@ -89,6 +89,8 @@ def read_items_tag(time_tag:str,type:int=0,skip: int = 0, limit: int = 100, keyw
 @app.get("/items/{item_id}", response_model=schemas.ItemDetail)
 def read_item_detail( item_id:int,db: Session = Depends(get_db)):
     item = crud.get_items_by_id(db, id=item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Item not found")
     return item
 
 
@@ -102,8 +104,6 @@ def read_item_detail( item_id:int,db: Session = Depends(get_db)):
 def read_items(user_uuid:str, type:int=0,keyword:str='', db: Session = Depends(get_db)):
     # print("user_uuid:",user_uuid)
     items = crud.get_items_by_uuid(db, uuid=user_uuid,keyword=keyword, item_type=type)
-    if not items:
-        raise HTTPException(status_code=404,detail="Items not found")
     return items
 
 
@@ -112,6 +112,8 @@ async def upload_simple_image(file: UploadFile = File(...)):
     try:
         src=await uploadImageFile(file)
         return {"src":src,"name":file.filename}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500,detail=str(e))
 
@@ -133,6 +135,8 @@ async def upload_image(item_id:int,
     try:
         image_url = await uploadImageFile(file)
         return crud.create_image(db=db, image=schemas.ImageCreate(name=file.filename,url=image_url), uuid=uuid, item_id=item_id)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500,detail=str(e))
 
@@ -149,6 +153,8 @@ async def modify_image(image_id:int,image_modify: schemas.ImageModify,
         raise HTTPException(status_code=404, detail="The Image owner is not you")
     try:
         return crud.modify_img_by_id(db=db, image=image_modify, img_id=image_id)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500,detail=str(e))
 
@@ -172,6 +178,8 @@ async def add_modify_image(item_id:int,image_id:int,image_modify: schemas.ImageM
                 return crud.create_image_detail(db=db, image=image_modify, uuid=uuid, item_id=item_id)
             else:
                 return crud.modify_img_by_id(db=db, image=image_modify, img_id=image_id)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500,detail=str(e))
 
@@ -188,6 +196,8 @@ async def delete_image(image_id:int,
         raise HTTPException(status_code=404, detail="The Image owner is not you")
     try:
         return crud.delete_img_by_id(db=db, img_id=image_id)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500,detail=str(e))
 
@@ -201,6 +211,8 @@ async def delete_image(path:str,
     print(f'delete file for path:{path} by {uuid}')
     try:
         return crud.delete_img_by_path(path)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500,detail=str(e))
 
@@ -219,12 +231,19 @@ async def delete_item(item_id:int,
     try:
         s= crud.delete_item_by_item(db=db, db_item=item)
         return {'ack':s}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500,detail=str(e))
 
 
 async def uploadImageFile(file):
-    contents = await file.read()
+    if file.content_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+        raise HTTPException(status_code=422, detail="请选择 JPEG、PNG、WebP 或 GIF 图片")
+    contents = await file.read(5 * 1024 * 1024 + 1)
+    if len(contents) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="图片不能超过 5 MB")
+    os.makedirs("images", exist_ok=True)
     # 给出1970年1月1日到现在的秒数，作为文件名
     current_time = int(time.time() * 1000)
     unique_id = uuid.uuid4().hex[:4]
@@ -331,5 +350,7 @@ async def delete_comment(comment_id:int,
         db.delete(item)
         db.commit()
         return {'ack':f'Comment {comment_id} deleted'}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500,detail=str(e))

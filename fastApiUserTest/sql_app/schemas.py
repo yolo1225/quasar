@@ -1,6 +1,6 @@
 import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import DateTime
 
 
@@ -58,15 +58,22 @@ class ItemBase(BaseModel):
 
 
 
-class ItemCreate(ItemBase):#创建数据是不知道id和owner_id的，所以不需要id和owner_id
-    pass
+class ItemCreate(ItemBase):
+    title: str = Field(min_length=1, max_length=100, pattern=r".*\S.*")
+    description: str = Field(default="", max_length=1000)
+    content: str = Field(default="", max_length=10000)
+    type: int = Field(default=0, ge=0, le=1)
+
 
 class ItemModify(ItemBase):
-    pass
+    title: str | None = Field(default=None, min_length=1, max_length=100, pattern=r".*\S.*")
+    description: str | None = Field(default=None, max_length=1000)
+    content: str | None = Field(default=None, max_length=10000)
+    type: int | None = Field(default=None, ge=0, le=1)
 
 
 class UserItem(BaseModel):
-    name:str
+    name: str = Field(min_length=2, max_length=64, pattern=r"^\S(?:.*\S)?$")
 
 class UserBase(UserItem):
     avatar: str | None = None

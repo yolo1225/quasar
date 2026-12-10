@@ -162,26 +162,20 @@ def delete_item_by_id(db:Session, item_id:int):
     return delete_item_by_item(db,db_item)
 
 
-def delete_item_by_item(db:Session, db_item:any):
-    images=db_item.images
-    comments=db_item.comments
-    s:str=''
+def delete_item_by_item(db: Session, db_item):
+    # 删除记录以一个事务完成，封面文件可能被头像或其他线索复用，保留共享文件。
+    item_id = db_item.id
     try:
-        for image in images:
-            delete_img_by_id(db,image.id)
-        for comment in comments:
-            delete_comment(db,comment.id)
-        if db_item.src:
-            url:str=db_item.src
-            url=url[1:]
-            delete_file(url)
+        for image in list(db_item.images):
+            db.delete(image)
+        for comment in list(db_item.comments):
+            db.delete(comment)
         db.delete(db_item)
         db.commit()
-        s=f"Item :{db_item.id} deleted"
-    except Exception as e:
-        print(e)
-        s=''+e
-    return s
+        return f"Item :{item_id} deleted"
+    except Exception:
+        db.rollback()
+        raise
 
 
 def modify_img_by_id(db: Session, image: schemas.ImageModify, img_id: int):

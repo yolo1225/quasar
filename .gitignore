@@ -18,6 +18,19 @@ dist/
 *.db
 *.sqlite
 *.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Runtime uploads (already tracked assets remain tracked)
+/fastApiUserTest/images/*
+!/fastApiUserTest/images/.gitkeep
 
 # Node.js and Quasar
 **/node_modules/
@@ -39,3 +52,9 @@ yarn-error.log*
 .vscode/
 .DS_Store
 Thumbs.db
+.playwright-cli/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/

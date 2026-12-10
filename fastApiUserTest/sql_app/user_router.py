@@ -19,7 +19,7 @@ app.include_router(
 @app.post("/rename/", response_model=schemas.User)
 def create_user(user: schemas.UserCreate, db: Session = Depends(get_db),auth_user: User = Depends(current_active_user)):
     db_user=crud.get_user_by_name(db,name=user.name)
-    db_email=crud.get_user_by_email(db,email=user.name)# 用户名是其它注册用户的email也不行
+    db_email=crud.get_user_by_email(db,email=user.name)
     uuid: str = str(auth_user.id)
     if db_email and db_email.uuid != uuid:
         raise HTTPException(status_code=400, detail="name can't be registered to other user's email")
@@ -53,7 +53,8 @@ def read_my_profile( db: Session = Depends(get_db),auth_user: User = Depends(cur
     # print('auth_user:',dir(auth_user))
     db_user = crud.get_user_by_uuid(db,uuid=uuid)
     if db_user is None:
-        raise HTTPException(status_code=404, detail="User not found")
+        db_user = crud.create_user(db, uuid, auth_user.email,
+            schemas.UserCreate(name=f"用户{auth_user.id.hex}", avatar=""))
     return db_user
 
 
@@ -67,7 +68,8 @@ def read_my_profile( db: Session = Depends(get_db),auth_user: User = Depends(cur
     # print('auth_user:',dir(auth_user))
     db_user = crud.get_user_by_uuid(db,uuid=uuid)
     if db_user is None:
-        raise HTTPException(status_code=404, detail="User not found")
+        db_user = crud.create_user(db, uuid, auth_user.email,
+            schemas.UserCreate(name=f"用户{auth_user.id.hex}", avatar=""))
     return db_user
 
 
