@@ -1,4 +1,3 @@
-import os
 import uuid
 from typing import Optional
 
@@ -12,8 +11,9 @@ from fastapi_users.authentication import (
 from fastapi_users.db import SQLAlchemyUserDatabase
 
 from auth.db import User, get_user_db
+from config import jwt_secret
 
-SECRET = os.getenv("JWT_SECRET", "local-development-secret-change-before-deployment-32chars")
+SECRET = jwt_secret()
 
 
 class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
@@ -63,7 +63,7 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
 
 
 async def get_user_manager(user_db: SQLAlchemyUserDatabase = Depends(get_user_db)):
-    yield UserManager(user_db)
+    return UserManager(user_db)
 
 
 bearer_transport = BearerTransport(tokenUrl="auth/jwt/login")
@@ -82,3 +82,4 @@ auth_backend = AuthenticationBackend(
 fastapi_users = FastAPIUsers[User, uuid.UUID](get_user_manager, [auth_backend])
 
 current_active_user = fastapi_users.current_user(active=True)
+optional_active_user = fastapi_users.current_user(active=True, optional=True)

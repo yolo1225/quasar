@@ -58,3 +58,6 @@ Thumbs.db
 .mypy_cache/
 .coverage
 htmlcov/
+
+# Local browser acceptance screenshots
+/output/playwright/

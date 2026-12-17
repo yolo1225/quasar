@@ -1,0 +1,25 @@
+{
+  "version": "campus-zh-fixtures-v1",
+  "as_of": "2026-01-15T12:00:00",
+  "items": [
+    {"id": 1, "type": 1, "title": "北门蓝色校园卡", "description": "卡套里有一张星星贴纸", "category": "id_card", "age_days": 1},
+    {"id": 2, "type": 1, "title": "图书馆黄色校园卡", "description": "黄色透明卡套", "category": "id_card", "age_days": 2},
+    {"id": 3, "type": 1, "title": "食堂钥匙", "description": "有红色挂绳和三把钥匙", "category": "keys", "age_days": 1},
+    {"id": 4, "type": 1, "title": "操场钥匙", "description": "黑色圆环，两把钥匙", "category": "keys", "age_days": 1},
+    {"id": 5, "type": 0, "title": "教学楼格子雨伞", "description": "藏青色折叠伞，木质把手", "category": "umbrella", "age_days": 3},
+    {"id": 6, "type": 0, "title": "食堂黑色雨伞", "description": "长柄伞，塑料把手", "category": "umbrella", "age_days": 1},
+    {"id": 7, "type": 0, "title": "实验室耳机", "description": "白色无线耳机，硅胶盒带挂扣", "category": "electronics", "age_days": 2},
+    {"id": 8, "type": 0, "title": "体育馆耳机", "description": "黑色头戴式耳机，软绒耳罩", "category": "electronics", "age_days": 4}
+  ],
+  "queries": [
+    {"id": "q01", "query_type": 0, "description": "北门遗失蓝色校园卡，星星贴纸", "relevant": [1]},
+    {"id": "q02", "query_type": 0, "description": "图书馆遗失校园卡，黄色透明卡套", "relevant": [2]},
+    {"id": "q03", "query_type": 0, "description": "食堂红色挂绳三把钥匙", "relevant": [3]},
+    {"id": "q04", "query_type": 0, "description": "操场黑色圆环两把钥匙", "relevant": [4]},
+    {"id": "q05", "query_type": 1, "description": "教学楼捡到木把手格子折叠雨伞", "relevant": [5]},
+    {"id": "q06", "query_type": 1, "description": "食堂捡到黑色长柄雨伞", "relevant": [6]},
+    {"id": "q07", "query_type": 1, "description": "实验室白色无线耳机有挂扣", "relevant": [7]},
+    {"id": "q08", "query_type": 1, "description": "体育馆黑色头戴式耳机", "relevant": [8]},
+    {"id": "q09", "query_type": 0, "description": "操场不见了银灰色水杯", "relevant": []}
+  ]
+}

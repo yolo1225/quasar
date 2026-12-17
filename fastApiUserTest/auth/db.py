@@ -4,8 +4,9 @@ from fastapi import Depends
 from fastapi_users.db import SQLAlchemyBaseUserTableUUID, SQLAlchemyUserDatabase
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
+from config import sqlite_url
 
-DATABASE_URL = "sqlite+aiosqlite:///./auth_user.db"
+DATABASE_URL = sqlite_url('AUTH_DATABASE_URL', 'sqlite+aiosqlite:///./auth_user.db', ('sqlite+aiosqlite',))
 
 
 class Base(DeclarativeBase):
@@ -30,5 +31,5 @@ async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
-async def get_user_db(session: AsyncSession = Depends(get_async_session)):
-    yield SQLAlchemyUserDatabase(session, User)
+async def get_user_db(session: AsyncSession = Depends(get_async_session, scope='function')):
+    return SQLAlchemyUserDatabase(session, User)

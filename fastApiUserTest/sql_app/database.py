@@ -1,8 +1,11 @@
+from config import sqlite_url
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./user_items.db"# sqlite数据库的路径，如果数据库不存在，会自动创建
+SQLALCHEMY_DATABASE_URL = sqlite_url(
+    'BUSINESS_DATABASE_URL', 'sqlite:///./user_items.db', ('sqlite', 'sqlite+pysqlite')
+)
 # 数据库路径：./sql_app.db
 # SQLALCHEMY_DATABASE_URL = "postgresql://user:password@postgresserver/db"
 # """

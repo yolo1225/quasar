@@ -1,10 +1,12 @@
 from datetime import datetime
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from . import models, schemas
 from .database import SessionLocal
+from .events import notify, record_event
 import os
 
 
@@ -80,7 +82,7 @@ def get_items(db: Session, skip: int = 0, limit: int = 100, keyword:str='', item
             .order_by(models.Item.modify_time.desc()).offset(skip).limit(limit).all()
 
 def get_items_by_id(db: Session, id:int):
-    return db.query(models.Item).filter(models.Item.id==id).first()
+    return db.query(models.Item).filter_by(id=id, hidden=False).first()
 
 def get_items_by_uuid(db: Session, uuid:str, keyword:str='', item_type:int=0):
     if keyword and len(keyword) >= 1:
@@ -101,14 +103,16 @@ def get_items_by_uuid(db: Session, uuid:str, keyword:str='', item_type:int=0):
 
 
 def create_user_item(db: Session, item: schemas.ItemCreate, uuid: str):
-    db_item = models.Item(**item.model_dump(), owner_id=uuid)
+    db_item = models.Item(
+        **item.model_dump(exclude={"distance_km", "status"}), status=0, owner_id=uuid,
+        id=next_content_id(db, models.Item),
+    )
     db_item.star=0
     db_item.create_time=datetime.now()
     db_item.modify_time=datetime.now()
     db.add(db_item)
     db.commit()
     db.refresh(db_item)
-    print("db_item",db_item.to_my_dict())
     return db_item
 
 
@@ -120,7 +124,7 @@ def modify_user_item(db: Session, item: schemas.ItemModify, item_id: int):
     # db_item.src = item.src
     # db_item.content = item.content
     # print("db_item.to_dict()",db_item.to_dict())
-    db_item.updateData(item.model_dump(exclude=("owner_id","id","star"),exclude_none=True))
+    db_item.updateData(item.model_dump(exclude={"owner_id","id","star","status","distance_km"},exclude_unset=True))
     db_item.modify_time=datetime.now()
     db.commit()
     db.refresh(db_item)
@@ -166,9 +170,12 @@ def delete_item_by_item(db: Session, db_item):
     # 删除记录以一个事务完成，封面文件可能被头像或其他线索复用，保留共享文件。
     item_id = db_item.id
     try:
+        invalidate_references(db, 'item', item_id)
+        record_event(db, 'item.deleted', 'item', item_id, item_id=item_id)
         for image in list(db_item.images):
             db.delete(image)
         for comment in list(db_item.comments):
+            invalidate_references(db, 'comment', comment.id)
             db.delete(comment)
         db.delete(db_item)
         db.commit()
@@ -228,14 +235,25 @@ def get_image(db: Session, id: int):
 
 
 def create_comment(db: Session, item_id:int, uuid: str,comment:schemas.CommentCreate):
-    db_item = models.Comment(**comment.model_dump(), item_id=item_id)
+    db_item = models.Comment(**comment.model_dump(), item_id=item_id, id=next_content_id(db, models.Comment))
     db_item.owner_id=uuid
     db_item.create_time=datetime.now()
     db.add(db_item)
+    db.flush()
+    key = record_event(db, 'comment.created', 'item', item_id, id=db_item.id, item_id=item_id)
+    notify(db, key, 'comment.created', db_item.item.owner_id, uuid, '你的线索收到新留言', item_id, db_item.id)
     db.commit()
     db.refresh(db_item)
-    print("db_comment",db_item.to_my_dict())
     return db_item
+
+
+def next_content_id(db, model):
+    kind = model.__tablename__
+    db.execute(insert(models.ContentSequence).values(kind=kind, last_id=0).on_conflict_do_nothing())
+    sequence = db.get(models.ContentSequence, kind)
+    existing_max = db.query(func.max(model.id)).scalar() or 0
+    sequence.last_id = max(existing_max, sequence.last_id) + 1
+    return sequence.last_id
 
 
 def delete_comment(db: Session, id:int):
@@ -246,13 +264,31 @@ def delete_comment(db: Session, id:int):
 
 
 def get_comment_byid(db: Session, id:int):
-    db_item = db.query(models.Comment).filter(models.Comment.id == id).first()
-    return db_item
+    return visible_comments(db).filter(models.Comment.id == id).first()
 
 def get_comment_by_ownerId(db: Session, uuid:str):
-    db_item = db.query(models.Comment).filter(models.Comment.owner_id == uuid).order_by(models.Comment.create_time.desc()).all()
-    return db_item
+    return visible_comments(db).filter(models.Comment.owner_id == uuid).all()
 
 def get_comment_by_itemId(db:Session,item_id:int):
-    return db.query(models.Comment).filter(models.Comment.item_id==item_id).order_by(models.Comment.create_time.desc()).all()
+    return visible_comments(db).filter(models.Comment.item_id == item_id).all()
+
+
+def visible_comments(db):
+    return db.query(models.Comment).join(models.Item).filter(
+        models.Comment.hidden.is_(False), models.Item.hidden.is_(False),
+    ).order_by(models.Comment.create_time.desc(), models.Comment.id.desc())
+
+
+def invalidate_references(db, target_type, target_id):
+    field = models.Notification.item_id if target_type == 'item' else models.Notification.comment_id
+    db.query(models.Notification).filter(field == target_id).update(
+        {models.Notification.invalidated: True}, synchronize_session=False,
+    )
+    db.query(models.Report).filter_by(target_type=target_type, target_id=target_id).update(
+        {models.Report.target_deleted: True}, synchronize_session=False,
+    )
+    if target_type == 'item':
+        db.query(models.MatchCandidate).filter_by(item_id=target_id).update(
+            {models.MatchCandidate.target_deleted: True}, synchronize_session=False,
+        )
 
